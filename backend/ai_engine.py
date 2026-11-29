@@ -1,3 +1,11 @@
+"""
+Semantic AI Engine for ATS Resume Evaluation
+Author: CHARITH DILSHAN
+Email: charithdilshan1119@gmail.com
+Contact: +94768451336
+GitHub: https://github.com/CharithDilshan19
+"""
+
 import re
 import os
 import json

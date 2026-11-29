@@ -1,4 +1,6 @@
 # 💼 Portfolio & Career Guide: ATS AI Resume Ranker
+**Author / Developer:** CHARITH DILSHAN  
+**Email:** charithdilshan1119@gmail.com | **Contact:** +94 76 845 1336 | **GitHub:** https://github.com/CharithDilshan19
 
 This guide contains everything you need to leverage this project for job applications, LinkedIn visibility, and technical interviews.
 

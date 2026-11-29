@@ -126,3 +126,11 @@ Sample pre-built resumes are included in the [`test_resumes/`](test_resumes/) fo
 
 ## 📄 License
 This project is licensed under the MIT License - feel free to use and adapt it for learning or commercial applications.
+
+---
+
+## 👤 Author & Contact
+* **Developer**: **CHARITH DILSHAN**
+* **Email**: [charithdilshan1119@gmail.com](mailto:charithdilshan1119@gmail.com)
+* **Phone / WhatsApp**: +94 76 845 1336
+* **GitHub**: [CharithDilshan19](https://github.com/CharithDilshan19)

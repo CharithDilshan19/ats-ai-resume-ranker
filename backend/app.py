@@ -1,3 +1,11 @@
+"""
+ATS AI Resume Ranker Backend
+Author: CHARITH DILSHAN
+Email: charithdilshan1119@gmail.com
+Contact: +94768451336
+GitHub: https://github.com/CharithDilshan19
+"""
+
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
