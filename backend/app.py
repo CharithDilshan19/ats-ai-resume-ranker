@@ -6,11 +6,13 @@ Contact: +94768451336
 GitHub: https://github.com/CharithDilshan19
 """
 
-from flask import Flask, request, jsonify
+import os
+import csv
+import io
+from flask import Flask, request, jsonify, Response
 from flask_cors import CORS
 from werkzeug.utils import secure_filename
 import fitz
-import os
 import mysql.connector
 from ai_engine import evaluate_resume_ai
 
@@ -67,36 +69,19 @@ def get_jobs():
 @app.route('/upload', methods=['POST'])
 @app.route('/upload-resume', methods=['POST'])
 def upload():
-    if 'resume' not in request.files:
-        return jsonify({"error": "No resume file provided"}), 400
+    # Support both 'resumes' (multiple) and 'resume' (single) form fields
+    files = request.files.getlist('resumes')
+    if not files or len(files) == 0:
+        files = request.files.getlist('resume')
 
-    file = request.files['resume']
-    if not file or file.filename == '':
-        return jsonify({"error": "No file selected"}), 400
+    if not files or len(files) == 0 or (len(files) == 1 and files[0].filename == ''):
+        return jsonify({"error": "No resume file(s) provided"}), 400
 
     job_id = request.form.get('job_id')
     try:
         job_id = int(job_id) if job_id else 1
     except ValueError:
         job_id = 1
-
-    filename = secure_filename(file.filename)
-    if not filename:
-        filename = "resume.pdf"
-
-    if not filename.lower().endswith('.pdf'):
-        return jsonify({"error": "Only PDF files are currently supported"}), 400
-
-    path = os.path.join(UPLOAD_FOLDER, filename)
-    file.save(path)
-
-    # Extract text using PyMuPDF
-    try:
-        doc = fitz.open(path)
-        text = "".join([p.get_text() for p in doc])
-        doc.close()
-    except Exception as e:
-        return jsonify({"error": f"Failed to parse PDF: {str(e)}"}), 400
 
     conn = get_db()
     try:
@@ -111,40 +96,94 @@ def upload():
             required = [s.strip().lower() for s in job[0].split(',') if s.strip()]
             job_title = job[1] or ""
 
-        # AI Semantic Evaluation
-        eval_result = evaluate_resume_ai(text, required, job_title=job_title)
+        processed_results = []
+        errors = []
 
-        score = eval_result["score"]
-        matched_str = ", ".join(eval_result["all_matched"])
-        missing_str = ", ".join(eval_result["missing_skills"])
-        ai_summary = eval_result["ai_summary"]
-        recommendation = eval_result["recommendation"]
-        experience_detected = eval_result["experience_detected"]
-        education_detected = eval_result["education_detected"]
+        for file in files:
+            if not file or file.filename == '':
+                continue
 
-        # Save to DB
-        cur.execute("INSERT INTO resumes (file_name, raw_text) VALUES (%s, %s)", (filename, text))
-        resume_id = cur.lastrowid
+            raw_filename = secure_filename(file.filename)
+            if not raw_filename:
+                raw_filename = "resume.pdf"
 
-        cur.execute(
-            """INSERT INTO rankings 
-               (job_id, resume_id, score, matched_skills, missing_skills, ai_summary, recommendation, experience_detected, education_detected) 
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-            (job_id, resume_id, score, matched_str, missing_str, ai_summary, recommendation, experience_detected, education_detected)
-        )
-        conn.commit()
+            if not raw_filename.lower().endswith('.pdf'):
+                errors.append(f"{file.filename}: Skipped (Only PDF supported)")
+                continue
 
-        return jsonify({
-            "file": filename,
-            "score": score,
-            "matched": eval_result["all_matched"],
-            "missing": eval_result["missing_skills"],
-            "ai_summary": ai_summary,
-            "recommendation": recommendation,
-            "experience": experience_detected,
-            "education": education_detected,
+            path = os.path.join(UPLOAD_FOLDER, raw_filename)
+            file.save(path)
+
+            # Extract text using PyMuPDF
+            try:
+                doc = fitz.open(path)
+                text = "".join([p.get_text() for p in doc])
+                doc.close()
+            except Exception as e:
+                errors.append(f"{raw_filename}: PDF Parse error ({str(e)})")
+                continue
+
+            # AI Semantic Evaluation
+            eval_result = evaluate_resume_ai(text, required, job_title=job_title)
+
+            score = eval_result["score"]
+            matched_str = ", ".join(eval_result["all_matched"])
+            missing_str = ", ".join(eval_result["missing_skills"])
+            ai_summary = eval_result["ai_summary"]
+            recommendation = eval_result["recommendation"]
+            experience_detected = eval_result["experience_detected"]
+            education_detected = eval_result["education_detected"]
+
+            # Save to Database
+            cur.execute("INSERT INTO resumes (file_name, raw_text) VALUES (%s, %s)", (raw_filename, text))
+            resume_id = cur.lastrowid
+
+            cur.execute(
+                """INSERT INTO rankings 
+                   (job_id, resume_id, score, matched_skills, missing_skills, ai_summary, recommendation, experience_detected, education_detected) 
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                (job_id, resume_id, score, matched_str, missing_str, ai_summary, recommendation, experience_detected, education_detected)
+            )
+            conn.commit()
+
+            processed_results.append({
+                "file": raw_filename,
+                "score": score,
+                "matched": eval_result["all_matched"],
+                "missing": eval_result["missing_skills"],
+                "ai_summary": ai_summary,
+                "recommendation": recommendation,
+                "experience": experience_detected,
+                "education": education_detected,
+                "job_id": job_id
+            })
+
+        if not processed_results and errors:
+            return jsonify({"error": "; ".join(errors)}), 400
+
+        # Construct response
+        response_data = {
+            "count": len(processed_results),
+            "results": processed_results,
+            "errors": errors,
             "job_id": job_id
-        })
+        }
+
+        # Backwards compatibility for single-file upload consumers
+        if processed_results:
+            first = processed_results[0]
+            response_data.update({
+                "file": first["file"],
+                "score": first["score"],
+                "matched": first["matched"],
+                "missing": first["missing"],
+                "ai_summary": first["ai_summary"],
+                "recommendation": first["recommendation"],
+                "experience": first["experience"],
+                "education": first["education"]
+            })
+
+        return jsonify(response_data)
     finally:
         conn.close()
 
@@ -163,6 +202,53 @@ def get_rankings(job_id):
         """, (job_id,))
         data = cur.fetchall()
         return jsonify(data)
+    finally:
+        conn.close()
+
+@app.route('/export-csv/<int:job_id>', methods=['GET'])
+def export_csv(job_id):
+    conn = get_db()
+    try:
+        cur = conn.cursor(dictionary=True)
+        cur.execute("SELECT title FROM jobs WHERE id=%s", (job_id,))
+        job = cur.fetchone()
+        job_title = job['title'] if job and job['title'] else f"Job_{job_id}"
+
+        cur.execute("""
+            SELECT r.file_name, rk.score, rk.recommendation, rk.experience_detected,
+                   rk.education_detected, rk.matched_skills, rk.missing_skills, rk.ai_summary
+            FROM rankings rk
+            JOIN resumes r ON rk.resume_id = r.id
+            WHERE rk.job_id = %s
+            ORDER BY rk.score DESC, rk.id DESC
+        """, (job_id,))
+        rows = cur.fetchall()
+
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(["Rank", "Candidate File", "ATS Score (%)", "Recommendation", "Experience", "Education", "Matched Skills", "Missing Skills", "AI Recruiter Summary"])
+
+        for idx, row in enumerate(rows, start=1):
+            writer.writerow([
+                idx,
+                row['file_name'],
+                row['score'],
+                row['recommendation'] or "N/A",
+                row['experience_detected'] or "N/A",
+                row['education_detected'] or "N/A",
+                row['matched_skills'] or "None",
+                row['missing_skills'] or "None",
+                row['ai_summary'] or "N/A"
+            ])
+
+        safe_title = "".join(c for c in job_title if c.isalnum() or c in (' ', '_', '-')).strip().replace(' ', '_')
+        filename = f"ATS_Rankings_{safe_title}_{job_id}.csv"
+
+        return Response(
+            output.getvalue(),
+            mimetype="text/csv",
+            headers={"Content-Disposition": f"attachment; filename={filename}"}
+        )
     finally:
         conn.close()
 

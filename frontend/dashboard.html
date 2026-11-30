@@ -96,11 +96,82 @@
             border: 1px solid #cbd5e1;
             width: auto;
             display: inline-block;
-            padding: 6px 14px;
+            padding: 8px 16px;
+            margin: 0;
         }
         .btn-secondary:hover {
             background: #e2e8f0;
         }
+        .btn-success {
+            background: #10b981;
+            color: white;
+            border: none;
+            width: auto;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            margin: 0;
+            font-weight: 600;
+        }
+        .btn-success:hover {
+            background: #059669;
+        }
+
+        /* Drag & Drop Zone */
+        .drop-zone {
+            border: 2px dashed #93c5fd;
+            background: #f0f7ff;
+            border-radius: 8px;
+            padding: 20px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 12px;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #2563eb;
+            background: #e0f2fe;
+            transform: scale(1.01);
+        }
+        .drop-icon {
+            font-size: 32px;
+            margin-bottom: 6px;
+        }
+        .drop-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e40af;
+        }
+        .drop-subtitle {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        /* Progress Bar */
+        .progress-box {
+            display: none;
+            margin-top: 12px;
+            padding: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .progress-bar-bg {
+            background: #e2e8f0;
+            border-radius: 6px;
+            overflow: hidden;
+            height: 10px;
+            margin-top: 6px;
+        }
+        .progress-bar-fill {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #2563eb, #38bdf8);
+            transition: width 0.3s ease;
+        }
+
         .status-msg {
             font-size: 13px;
             margin-top: 8px;
@@ -120,9 +191,37 @@
             color: #991b1b;
             border: 1px solid #fecaca;
         }
+
+        /* Filter Controls */
+        .controls-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .filter-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+            max-width: 600px;
+        }
+        .filter-group input {
+            flex: 2;
+            margin: 0;
+            padding: 8px 12px;
+        }
+        .filter-group select {
+            flex: 1;
+            margin: 0;
+            padding: 8px 12px;
+        }
+
         table {
             width: 100%;
-            margin-top: 16px;
+            margin-top: 12px;
             border-collapse: collapse;
         }
         th, td {
@@ -220,24 +319,61 @@
         </div>
 
         <div class="card">
-            <h3>2. Upload Resumes</h3>
+            <h3>2. Bulk Upload Resumes</h3>
             <label for="jobSelect">Select Target Job</label>
             <select id="jobSelect" onchange="onJobChange()">
                 <option value="">Loading jobs...</option>
             </select>
 
-            <label for="resumeFile">Candidate Resume (PDF)</label>
-            <input type="file" id="resumeFile" accept=".pdf">
+            <label>Candidate Resumes (PDF)</label>
+            <!-- Drag and Drop Box -->
+            <div id="dropZone" class="drop-zone" onclick="document.getElementById('resumeFiles').click()">
+                <div class="drop-icon">📂</div>
+                <div class="drop-title">Drag & Drop Resumes (PDF) Here</div>
+                <div class="drop-subtitle">or click to browse multiple resumes from your computer</div>
+                <div id="selectedFilesInfo" style="margin-top: 8px; font-weight: bold; color: #2563eb; display: none;"></div>
+            </div>
+            <input type="file" id="resumeFiles" accept=".pdf" multiple style="display: none;" onchange="handleFileSelect(this.files)">
             
-            <button onclick="uploadResume()">Analyze & Rank with AI</button>
+            <button id="uploadBtn" onclick="uploadResumes()">Analyze & Rank Resumes with AI</button>
+
+            <!-- Progress Bar -->
+            <div id="progressBox" class="progress-box">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; color: #475569; font-weight: 600;">
+                    <span id="progressText">Analyzing resumes...</span>
+                    <span id="progressPercent">0%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="progressBar" class="progress-bar-fill"></div>
+                </div>
+            </div>
+
             <div id="uploadResult" class="status-msg"></div>
         </div>
     </div>
 
     <div class="card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h3 style="margin-bottom: 0;">Ranked Candidates & AI Assessments</h3>
-            <button class="btn-secondary" onclick="loadRankings()">Refresh Table</button>
+        <div class="controls-row">
+            <div>
+                <h3 style="margin-bottom: 2px;">Ranked Candidates & AI Assessments</h3>
+                <span id="candidateCountBadge" style="font-size: 12px; color: #64748b;">Showing 0 candidates</span>
+            </div>
+
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <button class="btn-success" onclick="exportRankingsCSV()">📥 Export to CSV / Excel</button>
+                <button class="btn-secondary" onclick="loadRankings()">🔄 Refresh Table</button>
+            </div>
+        </div>
+
+        <!-- Filter and Search Row -->
+        <div class="filter-group" style="margin-bottom: 12px;">
+            <input type="text" id="searchInput" placeholder="🔍 Search candidate file name or skill..." oninput="filterAndRenderTable()">
+            <select id="scoreFilter" onchange="filterAndRenderTable()">
+                <option value="all">All Scores</option>
+                <option value="strong">Strong Match (≥ 75%)</option>
+                <option value="moderate">Moderate Match (50% - 74%)</option>
+                <option value="low">Low Match (< 50%)</option>
+            </select>
         </div>
 
         <table id="rankTable">
@@ -250,7 +386,7 @@
                 </tr>
             </thead>
             <tbody id="rankBody">
-                <tr><td colspan="4" class="empty-row">Select a job or upload a resume to view rankings</td></tr>
+                <tr><td colspan="4" class="empty-row">Select a job or upload resumes to view rankings</td></tr>
             </tbody>
         </table>
     </div>
@@ -258,11 +394,65 @@
     <script>
         const API_BASE = 'http://localhost:5000';
         let currentJobId = null;
+        let selectedFiles = [];
+        let allRankingsData = [];
 
         window.onload = function() {
+            setupDragAndDrop();
             loadJobs();
         };
 
+        // --- Drag & Drop Setup ---
+        function setupDragAndDrop() {
+            let dropZone = document.getElementById('dropZone');
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.add('dragover');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropZone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropZone.classList.remove('dragover');
+                }, false);
+            });
+
+            dropZone.addEventListener('drop', (e) => {
+                let dt = e.dataTransfer;
+                let files = dt.files;
+                handleFileSelect(files);
+            }, false);
+        }
+
+        function handleFileSelect(files) {
+            let validFiles = [];
+            for (let i = 0; i < files.length; i++) {
+                if (files[i].name.toLowerCase().endsWith('.pdf')) {
+                    validFiles.push(files[i]);
+                }
+            }
+
+            if (validFiles.length === 0) {
+                alert("Please select valid PDF resume files.");
+                return;
+            }
+
+            selectedFiles = validFiles;
+            let infoEl = document.getElementById('selectedFilesInfo');
+            infoEl.style.display = 'block';
+            if (selectedFiles.length === 1) {
+                infoEl.innerText = `Selected: 📄 ${selectedFiles[0].name}`;
+            } else {
+                infoEl.innerText = `Selected: 📁 ${selectedFiles.length} PDF resumes ready for batch ranking`;
+            }
+        }
+
+        // --- Jobs Management ---
         async function loadJobs() {
             try {
                 let res = await fetch(`${API_BASE}/jobs`);
@@ -275,7 +465,7 @@
                     return;
                 }
 
-                jobs.forEach((j, index) => {
+                jobs.forEach((j) => {
                     let opt = document.createElement('option');
                     opt.value = j.id;
                     opt.innerText = `Job #${j.id}: ${j.title} (${j.required_skills || 'No skills listed'})`;
@@ -336,56 +526,87 @@
             }
         }
 
-        async function uploadResume() {
-            let fileInput = document.getElementById('resumeFile');
-            let file = fileInput.files[0];
+        // --- Bulk Upload & Ranking ---
+        async function uploadResumes() {
             let jobId = document.getElementById('jobSelect').value || currentJobId;
             let msgEl = document.getElementById('uploadResult');
+            let progressBox = document.getElementById('progressBox');
+            let progressBar = document.getElementById('progressBar');
+            let progressText = document.getElementById('progressText');
+            let progressPercent = document.getElementById('progressPercent');
+            let uploadBtn = document.getElementById('uploadBtn');
 
             if (!jobId) {
-                alert("Please select or create a job first.");
+                alert("Please select or create a job opening first.");
                 return;
             }
 
-            if (!file) {
-                alert("Please select a PDF resume file first.");
+            if (!selectedFiles || selectedFiles.length === 0) {
+                alert("Please select or drop at least one PDF resume first.");
                 return;
             }
 
             let form = new FormData();
-            form.append('resume', file);
             form.append('job_id', jobId);
+            for (let i = 0; i < selectedFiles.length; i++) {
+                form.append('resumes', selectedFiles[i]);
+            }
 
-            msgEl.className = 'status-msg';
-            msgEl.style.display = 'block';
-            msgEl.style.background = '#eff6ff';
-            msgEl.style.color = '#1d4ed8';
-            msgEl.style.border = '1px solid #bfdbfe';
-            msgEl.innerText = "Evaluating resume with Semantic AI Engine...";
+            // Show progress bar
+            progressBox.style.display = 'block';
+            progressBar.style.width = '35%';
+            progressPercent.innerText = '35%';
+            progressText.innerText = `Uploading & evaluating ${selectedFiles.length} resume(s)...`;
+            uploadBtn.disabled = true;
+            uploadBtn.innerText = "Processing...";
 
             try {
                 let res = await fetch(`${API_BASE}/upload-resume`, {
                     method: 'POST',
                     body: form
                 });
+
+                progressBar.style.width = '85%';
+                progressPercent.innerText = '85%';
+                progressText.innerText = "Applying Semantic AI scoring & rankings...";
+
                 let data = await res.json();
 
                 if (!res.ok) {
                     throw new Error(data.error || "Upload failed");
                 }
 
-                msgEl.className = 'status-msg status-success';
-                msgEl.innerText = `Evaluated ${data.file}! ATS Score: ${data.score}% | Match: ${data.recommendation}`;
+                progressBar.style.width = '100%';
+                progressPercent.innerText = '100%';
+                progressText.innerText = "Complete!";
 
-                fileInput.value = '';
+                setTimeout(() => {
+                    progressBox.style.display = 'none';
+                    progressBar.style.width = '0%';
+                }, 1200);
+
+                let count = data.count || (data.results ? data.results.length : 1);
+                msgEl.className = 'status-msg status-success';
+                msgEl.innerText = `Successfully evaluated ${count} candidate resume(s)! Leaderboard updated.`;
+
+                // Reset selected files
+                selectedFiles = [];
+                document.getElementById('selectedFilesInfo').style.display = 'none';
+                document.getElementById('resumeFiles').value = '';
+
                 loadRankings();
             } catch (err) {
-                console.error("Error uploading resume:", err);
+                console.error("Error uploading resumes:", err);
+                progressBox.style.display = 'none';
                 msgEl.className = 'status-msg status-error';
                 msgEl.innerText = `Error: ${err.message || "Failed to upload. Ensure backend is running."}`;
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.innerText = "Analyze & Rank Resumes with AI";
             }
         }
 
+        // --- Rankings Leaderboard & Filtering ---
         async function loadRankings() {
             let jobId = document.getElementById('jobSelect').value || currentJobId;
             let body = document.getElementById('rankBody');
@@ -399,61 +620,113 @@
                 let res = await fetch(`${API_BASE}/rankings/${jobId}`);
                 let data = await res.json();
 
-                if (!data || data.length === 0) {
-                    body.innerHTML = '<tr><td colspan="4" class="empty-row">No resumes uploaded yet for this job</td></tr>';
-                    return;
-                }
-
-                let html = '';
-                data.forEach(r => {
-                    let scoreClass = r.score >= 75 ? 'score-high' : (r.score >= 50 ? 'score-mid' : 'score-low');
-                    
-                    let rec = r.recommendation || (r.score >= 75 ? 'Strong Match' : (r.score >= 50 ? 'Moderate Match' : 'Low Match'));
-                    let recClass = rec.toLowerCase().includes('strong') ? 'rec-strong' : (rec.toLowerCase().includes('moderate') ? 'rec-moderate' : 'rec-low');
-
-                    let matchedBadges = r.matched_skills 
-                        ? r.matched_skills.split(',').map(s => `<span class="badge badge-matched">${s.trim()}</span>`).join(' ')
-                        : '<span style="color:#94a3b8; font-size:12px;">None</span>';
-                        
-                    let missingBadges = r.missing_skills 
-                        ? r.missing_skills.split(',').map(s => `<span class="badge badge-missing">${s.trim()}</span>`).join(' ')
-                        : '<span style="color:#94a3b8; font-size:12px;">None</span>';
-
-                    let expTag = r.experience_detected ? `<span class="badge-meta">Exp: ${r.experience_detected}</span>` : '';
-                    let eduTag = r.education_detected ? `<span class="badge-meta">Edu: ${r.education_detected}</span>` : '';
-                    let summaryText = r.ai_summary || "Evaluation completed.";
-
-                    html += `<tr>
-                        <td>
-                            <strong>${r.file_name}</strong>
-                            <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
-                                ${expTag}
-                                ${eduTag}
-                            </div>
-                        </td>
-                        <td>
-                            <div><span class="score-pill ${scoreClass}">${r.score}%</span></div>
-                            <div><span class="rec-tag ${recClass}">${rec}</span></div>
-                        </td>
-                        <td>
-                            <div style="font-size: 11px; font-weight: 600; color: #0369a1; margin-bottom: 2px;">MATCHED:</div>
-                            <div style="margin-bottom: 8px;">${matchedBadges}</div>
-                            <div style="font-size: 11px; font-weight: 600; color: #64748b; margin-bottom: 2px;">MISSING:</div>
-                            <div>${missingBadges}</div>
-                        </td>
-                        <td>
-                            <div class="ai-summary-box">
-                                <strong>AI Summary:</strong> ${summaryText}
-                            </div>
-                        </td>
-                    </tr>`;
-                });
-
-                body.innerHTML = html;
+                allRankingsData = data || [];
+                filterAndRenderTable();
             } catch (err) {
                 console.error("Error loading rankings:", err);
                 body.innerHTML = '<tr><td colspan="4" class="empty-row" style="color:#ef4444;">Failed to load rankings from backend</td></tr>';
             }
+        }
+
+        function filterAndRenderTable() {
+            let body = document.getElementById('rankBody');
+            let search = document.getElementById('searchInput').value.toLowerCase().trim();
+            let scoreFilter = document.getElementById('scoreFilter').value;
+            let countBadge = document.getElementById('candidateCountBadge');
+
+            if (!allRankingsData || allRankingsData.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" class="empty-row">No resumes uploaded yet for this job</td></tr>';
+                countBadge.innerText = "Showing 0 candidates";
+                return;
+            }
+
+            let filtered = allRankingsData.filter(r => {
+                // Score Filter
+                if (scoreFilter === 'strong' && r.score < 75) return false;
+                if (scoreFilter === 'moderate' && (r.score < 50 || r.score >= 75)) return false;
+                if (scoreFilter === 'low' && r.score >= 50) return false;
+
+                // Search Filter
+                if (search) {
+                    let fileMatch = r.file_name.toLowerCase().includes(search);
+                    let skillMatch = (r.matched_skills || '').toLowerCase().includes(search);
+                    let expMatch = (r.experience_detected || '').toLowerCase().includes(search);
+                    if (!fileMatch && !skillMatch && !expMatch) return false;
+                }
+
+                return true;
+            });
+
+            countBadge.innerText = `Showing ${filtered.length} of ${allRankingsData.length} candidates`;
+
+            if (filtered.length === 0) {
+                body.innerHTML = '<tr><td colspan="4" class="empty-row">No candidates match your search/filter criteria</td></tr>';
+                return;
+            }
+
+            let html = '';
+            filtered.forEach(r => {
+                let scoreClass = r.score >= 75 ? 'score-high' : (r.score >= 50 ? 'score-mid' : 'score-low');
+                
+                let rec = r.recommendation || (r.score >= 75 ? 'Strong Match' : (r.score >= 50 ? 'Moderate Match' : 'Low Match'));
+                let recClass = rec.toLowerCase().includes('strong') ? 'rec-strong' : (rec.toLowerCase().includes('moderate') ? 'rec-moderate' : 'rec-low');
+
+                let matchedBadges = r.matched_skills 
+                    ? r.matched_skills.split(',').map(s => `<span class="badge badge-matched">${s.trim()}</span>`).join(' ')
+                    : '<span style="color:#94a3b8; font-size:12px;">None</span>';
+                    
+                let missingBadges = r.missing_skills 
+                    ? r.missing_skills.split(',').map(s => `<span class="badge badge-missing">${s.trim()}</span>`).join(' ')
+                    : '<span style="color:#94a3b8; font-size:12px;">None</span>';
+
+                let expTag = r.experience_detected ? `<span class="badge-meta">Exp: ${r.experience_detected}</span>` : '';
+                let eduTag = r.education_detected ? `<span class="badge-meta">Edu: ${r.education_detected}</span>` : '';
+                let summaryText = r.ai_summary || "Evaluation completed.";
+
+                html += `<tr>
+                    <td>
+                        <strong>${r.file_name}</strong>
+                        <div style="margin-top: 6px; display: flex; gap: 4px; flex-wrap: wrap;">
+                            ${expTag}
+                            ${eduTag}
+                        </div>
+                    </td>
+                    <td>
+                        <div><span class="score-pill ${scoreClass}">${r.score}%</span></div>
+                        <div><span class="rec-tag ${recClass}">${rec}</span></div>
+                    </td>
+                    <td>
+                        <div style="font-size: 11px; font-weight: 600; color: #0369a1; margin-bottom: 2px;">MATCHED:</div>
+                        <div style="margin-bottom: 8px;">${matchedBadges}</div>
+                        <div style="font-size: 11px; font-weight: 600; color: #64748b; margin-bottom: 2px;">MISSING:</div>
+                        <div>${missingBadges}</div>
+                    </td>
+                    <td>
+                        <div class="ai-summary-box">
+                            <strong>AI Summary:</strong> ${summaryText}
+                        </div>
+                    </td>
+                </tr>`;
+            });
+
+            body.innerHTML = html;
+        }
+
+        // --- Export to CSV / Excel ---
+        function exportRankingsCSV() {
+            let jobId = document.getElementById('jobSelect').value || currentJobId;
+            if (!jobId) {
+                alert("Please select a job first.");
+                return;
+            }
+
+            if (!allRankingsData || allRankingsData.length === 0) {
+                alert("No candidate rankings to export for this job.");
+                return;
+            }
+
+            // Direct download link from backend API
+            window.location.href = `${API_BASE}/export-csv/${jobId}`;
         }
     </script>
 </body>
